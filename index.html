@@ -44,7 +44,7 @@
 
       .last {
         background-color: lightcoral;
-        padding: 10rem 10vw;
+        padding: 10rem 5rem;
       }
 
       .last-container {
@@ -105,7 +105,10 @@
 
           <div class="last-grid">
             <div class="last-grid-item"></div>
-            <div class="last-grid-item"></div>
+            <div
+              class="last-grid-item"
+              id="element-target"
+            ></div>
             <div class="last-grid-item"></div>
             <div class="last-grid-item"></div>
           </div>
@@ -144,123 +147,170 @@
     import * as THREE from "three";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-    gsap.registerPlugin(ScrollTrigger);
 
-    const container = document.getElementById("container");
-    let width = container.clientWidth;
-    let height = container.clientHeight;
-    let aspect = width / height;
-    const viewSize = 5;
+    window.addEventListener("DOMContentLoaded", () => {
+      gsap.registerPlugin(ScrollTrigger);
 
-    const scene = new THREE.Scene();
+      const container = document.getElementById("container");
+      let width = container.clientWidth;
+      let height = container.clientHeight;
+      let aspect = width / height;
+      const viewSize = 5;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-    });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.useLegacyLights = false;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 2.5;
-    document.querySelector("#container").appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
-    scene.add(ambientLight);
-
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-    directionalLight.position.set(5, 10, 7.5);
-    scene.add(directionalLight);
-
-    let model;
-    const pivot = new THREE.Group();
-    scene.add(pivot);
-
-    const loader = new GLTFLoader();
-    loader.load(
-      "/models/can.glb",
-      (gltf) => {
-        model = gltf.scene;
-
-        model.traverse((node) => {
-          if (node.isMesh) {
-            if (node.material) {
-              node.material.metalness = 0.3;
-              node.material.roughness = 0.4;
-              node.material.envMapIntensity = 1.5;
-            }
-            node.castShadow = true;
-            node.receiveShadow = true;
-          }
-        });
-
-        const box = new THREE.Box3().setFromObject(model);
-        const center = box.getCenter(new THREE.Vector3());
-        model.position.sub(center);
-        pivot.add(model);
-
-        const size = box.getSize(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z);
-        camera.position.z = maxDim * 1.5;
-
-        initScrollAnimation(pivot);
-      },
-      (error) => {
-        // console.error("Hubo un error al cargar el modelo:", error);
-      },
-    );
-
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+      });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      ScrollTrigger.refresh();
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.useLegacyLights = false;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 2.5;
+      document.querySelector("#container").appendChild(renderer.domElement);
+
+      const cameraDistance = 600;
+
+      const fov = 2 * Math.atan(height / 2 / cameraDistance) * (180 / Math.PI);
+
+      const camera = new THREE.PerspectiveCamera(fov, width / height, 0.1, 2000);
+      camera.position.z = cameraDistance;
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+      scene.add(ambientLight);
+
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+      directionalLight.position.set(5, 10, 7.5);
+      scene.add(directionalLight);
+
+      let model;
+      const pivot = new THREE.Group();
+      scene.add(pivot);
+
+      const loader = new GLTFLoader();
+      loader.load(
+        "/models/can.glb",
+        (gltf) => {
+          model = gltf.scene;
+
+          model.traverse((node) => {
+            if (node.isMesh) {
+              if (node.material) {
+                node.material.metalness = 0.3;
+                node.material.roughness = 0.4;
+                node.material.envMapIntensity = 1.5;
+              }
+              node.castShadow = true;
+              node.receiveShadow = true;
+            }
+          });
+
+          const box = new THREE.Box3().setFromObject(model);
+          const center = box.getCenter(new THREE.Vector3());
+          model.position.sub(center);
+          pivot.add(model);
+
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z);
+          const targetScale = 500 / maxDim;
+          pivot.scale.set(targetScale, targetScale, targetScale);
+          camera.position.z = cameraDistance;
+          initScrollAnimation(pivot);
+        },
+        (error) => {
+          // console.error("Hubo un error al cargar el modelo:", error);
+        },
+      );
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        ScrollTrigger.refresh();
+        updatePlaneTarget();
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+
+      animate();
+
+      // pin container
+      ScrollTrigger.create({
+        trigger: ".pin-container",
+        start: "top top",
+        endTrigger: ".last-grid",
+        end: "center 50%",
+        scrub: true,
+        pin: "#container",
+        invalidateOnRefresh: true,
+      });
+
+      let xTarget = 0;
+
+      function initScrollAnimation(model) {
+        const modelTl = gsap
+          .timeline({
+            defaults: {
+              duration: 10,
+              ease: "none",
+            },
+            scrollTrigger: {
+              trigger: ".pin-container",
+              start: "top top",
+              endTrigger: ".last-grid",
+              end: "center 50%",
+              scrub: 1.1,
+              markers: true,
+              invalidateOnRefresh: true,
+            },
+          })
+
+          .to({}, { duration: 10 }, 0)
+          .to(model.rotation, { x: Math.PI * 2, y: Math.PI * 2 }, 0)
+          .to(
+            model.position,
+            {
+              x: () => {
+                console.log(xTarget);
+                return xTarget;
+              },
+            },
+            0,
+          );
+      }
+
+      const geometry = new THREE.PlaneGeometry(1, 1); // Plano base
+      const material = new THREE.MeshBasicMaterial({
+        color: 0xff0000,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.5,
+      });
+      const debugMesh = new THREE.Mesh(geometry, material);
+      scene.add(debugMesh);
+
+      function updatePlaneTarget() {
+        const elementTarget = document.getElementById("element-target");
+        if (!elementTarget) return;
+
+        const r = elementTarget.getBoundingClientRect();
+        const x = r.left + r.width / 2 - window.innerWidth / 2;
+
+        debugMesh.position.x = x;
+        debugMesh.scale.set(r.width, r.height, 1);
+
+        xTarget = x;
+
+        return { x, w: r.width, h: r.height };
+      }
+
+      updatePlaneTarget();
     });
-
-    function animate() {
-      requestAnimationFrame(animate);
-      renderer.render(scene, camera);
-    }
-
-    animate();
-
-    // pin container
-    ScrollTrigger.create({
-      trigger: ".pin-container",
-      start: "top top",
-      endTrigger: ".last-grid",
-      end: "center 50%",
-      scrub: true,
-      pin: "#container",
-      invalidateOnRefresh: true,
-    });
-
-    function initScrollAnimation(model) {
-      const modelTl = gsap
-        .timeline({
-          defaults: {
-            duration: 10,
-            ease: "none",
-          },
-          scrollTrigger: {
-            trigger: ".pin-container",
-            start: "top top",
-            endTrigger: ".last-grid",
-            end: "center 50%",
-            scrub: 1.1,
-            markers: true,
-          },
-        })
-
-        .to({}, { duration: 10 }, 0)
-        .to(model.rotation, { x: Math.PI * 2, y: Math.PI * 2 }, 0)
-        .to(model.position, { x: -0.07 }, 0);
-    }
   </script>
-
-  <script></script>
 </html>
